@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finns Europa-Expeditie</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef6fb;color:#1d2b3a}
+#app{max-width:720px;margin:0 auto;padding:12px 12px 60px}
+h1,h2,h3{margin:.3em 0}
+.card{background:#fff;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 2px 6px #0001}
+.btn{display:inline-block;border:0;border-radius:14px;padding:12px 16px;font-size:17px;font-weight:600;background:#1e88e5;color:#fff;cursor:pointer;margin:4px 4px 4px 0}
+.btn.big{display:block;width:100%;font-size:20px;padding:16px;background:#fb8c00}
+.btn.green{background:#43a047}.btn.red{background:#e53935}.btn.grey{background:#90a4ae}.btn.purple{background:#7e57c2}
+.btn:disabled{opacity:.5}
+.top{display:flex;align-items:center;gap:10px}
+.avatar{font-size:40px}
+.bar{background:#dde7ee;border-radius:10px;height:14px;overflow:hidden}.bar>i{display:block;height:100%;background:linear-gradient(90deg,#43a047,#9ccc65)}
+.bar.xp>i{background:linear-gradient(90deg,#fb8c00,#ffca28)}
+.small{font-size:13px;color:#607d8b}
+.route{display:flex;align-items:center;gap:4px;overflow-x:auto;padding:6px 0}
+.node{min-width:62px;text-align:center;font-size:12px}.node b{display:flex;width:46px;height:46px;margin:0 auto 2px;border-radius:50%;background:#cfd8dc;align-items:center;justify-content:center;font-size:22px}
+.node.done b{background:#66bb6a}.node.now b{background:#ffa726;box-shadow:0 0 0 4px #ffe0b2}
+.arrow{color:#90a4ae}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.choices .btn{margin:0;background:#fff;color:#1d2b3a;border:2px solid #90caf9;font-size:18px}
+.choices .btn.ok{background:#a5d6a7;border-color:#43a047}.choices .btn.no{background:#ef9a9a;border-color:#e53935}
+input.ans{width:100%;font-size:22px;padding:12px;border-radius:12px;border:2px solid #90caf9;margin-top:10px}
+svg.map{width:100%;height:auto;border-radius:12px;display:block;background:#cfe8f7}
+.pulse{animation:p 1.1s infinite}@keyframes p{0%{opacity:1}50%{opacity:.35}100%{opacity:1}}
+.msg{padding:10px;border-radius:12px;margin-top:10px;font-size:17px}.msg.ok{background:#e8f5e9}.msg.no{background:#ffebee}.msg.near{background:#fff8e1}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.badge{background:#fff;border-radius:14px;padding:10px;text-align:center;box-shadow:0 2px 6px #0001}.badge.locked{filter:grayscale(1);opacity:.45}.badge span{font-size:34px;display:block}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#263238;color:#fff;padding:12px 18px;border-radius:14px;z-index:9;font-size:17px;max-width:90%}
+table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-bottom:1px solid #e3ebf0;font-size:15px;vertical-align:top}tr.today td{background:#fff3e0;font-weight:700}tr.past td{color:#90a4ae}
+.hearts{font-size:22px}.boss{font-size:46px;text-align:center}
+.print-only{display:none}
+@media print{body{background:#fff}.noprint{display:none!important}.print-only{display:block}.card{box-shadow:none;border:1px solid #ccc}svg.map{background:#fff}}
+ol.names{columns:2;font-size:17px}
+</style></head><body><div id="app"></div>
+<script>
+const TESTS={A:{name:'Toets 1',date:'2027-01-07',tegels:[2,3]},B:{name:'Toets 2',date:'2027-01-14',tegels:[4]}};
+const TEG={2:{name:'Benelux',emoji:'🌷',view:[2.0,8.4,49.0,53.7],test:'A'},3:{name:'Duitsland',emoji:'🥨',view:[5.5,15.6,47.0,55.2],test:'A'},4:{name:'Frankrijk',emoji:'🥖',view:[-5.6,9.9,41.2,51.3],test:'B'}};
+const P={
+NL:[[3.37,51.37],[3.9,51.85],[4.5,52.4],[4.75,52.95],[5.4,53.3],[6.6,53.45],[7.2,53.25],[7.05,52.6],[6.75,52.1],[6.85,51.9],[6.4,51.85],[6.2,51.4],[6.05,50.85],[5.7,50.77],[5.1,51.4],[4.25,51.38]],
+BE:[[2.55,51.09],[3.37,51.37],[4.25,51.38],[5.1,51.4],[5.7,50.77],[6.05,50.85],[6.4,50.32],[5.8,49.55],[4.85,49.8],[4.2,49.95],[3.6,50.35],[3.1,50.78]],
+LU:[[5.75,49.5],[6.37,49.45],[6.5,49.8],[6.13,50.13],[5.95,50.0],[5.8,49.85]],
+DE:[[7.2,53.25],[8.5,53.55],[8.9,54.0],[8.6,54.9],[9.9,54.8],[10.9,54.0],[12.5,54.45],[13.8,54.2],[14.25,53.9],[14.6,52.6],[14.95,51.0],[12.1,50.3],[12.6,49.5],[13.8,48.8],[13.0,47.5],[10.2,47.3],[9.6,47.6],[7.6,47.6],[8.2,48.9],[6.37,49.45],[6.5,49.8],[6.4,50.32],[6.05,50.85],[6.2,51.4],[6.85,51.9],[6.75,52.1],[7.05,52.6]],
+FR:[[2.55,51.09],[3.1,50.78],[3.6,50.35],[4.2,49.95],[4.85,49.8],[5.8,49.55],[6.37,49.45],[8.2,48.9],[7.6,47.6],[7.0,47.3],[6.1,46.3],[7.0,45.9],[7.0,45.0],[7.5,43.8],[6.5,43.1],[4.5,43.4],[3.1,42.45],[1.7,42.5],[0,42.7],[-1.8,43.4],[-1.2,45.5],[-1.2,46.2],[-2.2,47.2],[-4.5,47.8],[-4.7,48.5],[-3.0,48.8],[-1.6,48.7],[-1.3,49.7],[0.2,49.5],[1.6,50.2]],
+CO:[[8.6,41.4],[9.4,41.4],[9.55,42.9],[9.35,43.0],[8.6,42.4]]
+};
+const L={
+RIJN:[[9.5,47.5],[7.6,47.6],[7.8,48.6],[8.4,49.0],[8.2,50.0],[7.6,50.4],[6.95,50.94],[6.8,51.4],[6.0,51.85],[5.0,51.95],[4.2,51.9],[3.95,51.85]],
+RIJNFR:[[7.6,47.6],[7.6,48.1],[7.8,48.6],[8.4,49.0]],
+SCHELDE:[[3.25,49.95],[3.4,50.3],[3.6,50.6],[3.75,51.0],[4.2,51.15],[4.35,51.3],[3.9,51.4],[3.55,51.4]],
+DONAU:[[8.5,47.95],[9.9,48.4],[11.0,48.8],[12.1,48.95],[13.4,48.6]],
+ELBE:[[14.2,50.7],[13.74,51.05],[12.2,51.85],[11.6,52.1],[10.9,53.0],[9.99,53.5],[9.0,53.85]],
+RHONE:[[6.0,46.2],[5.7,45.8],[4.85,45.75],[4.8,44.9],[4.7,44.0],[4.6,43.4]],
+SEINE:[[4.8,47.5],[3.6,48.3],[2.35,48.85],[1.2,49.3],[0.1,49.45]]
+};
+const poly=p=>({k:'poly',p}),pt=(x,y)=>({k:'pt',x,y}),ci=(x,y,r)=>({k:'circ',x,y,r}),ln=l=>({k:'line',l});
+const ITEMS=[
+{id:'b1',t:2,n:'Nederland',ty:'land',g:poly('NL'),h:'Het land bovenaan, aan de Noordzee, met Amsterdam.'},
+{id:'b2',t:2,n:'Amsterdam',ty:'stad',g:pt(4.9,52.37),h:'Hoofdstad van Nederland, in het westen.'},
+{id:'b3',t:2,n:'België',ty:'land',g:poly('BE'),h:'Onder Nederland, tegen Frankrijk aan. Hoofdstad Brussel.'},
+{id:'b4',t:2,n:'Brussel',ty:'stad',g:pt(4.35,50.85),h:'Hoofdstad van België, in het midden.'},
+{id:'b5',t:2,n:'Luxemburg',ty:'land',g:poly('LU'),h:'Klein landje onder België, tegen Duitsland en Frankrijk.'},
+{id:'b6',t:2,n:'Luxemburg (stad)',ty:'stad',g:pt(6.13,49.61),h:'Hoofdstad van Luxemburg, helemaal in het zuiden.'},
+{id:'b7',t:2,n:'Antwerpen',ty:'stad',g:pt(4.4,51.22),h:'Grote havenstad in het noorden van België, aan de Schelde.'},
+{id:'b8',t:2,n:'Rijn',ty:'rivier',g:ln('RIJN'),h:'Grote rivier uit Duitsland. Stroomt Nederland in en gaat naar de Noordzee.'},
+{id:'b9',t:2,n:'Schelde',ty:'rivier',g:ln('SCHELDE'),h:'Rivier bij Antwerpen die uitkomt in de Noordzee.'},
+{id:'b10',t:2,n:'Vlaanderen',ty:'gebied',g:ci(4.0,51.0,0.55),h:'Noordelijk deel van België. Hier spreken ze Nederlands.'},
+{id:'b11',t:2,n:'Wallonië',ty:'gebied',g:ci(4.7,50.25,0.6),h:'Zuidelijk deel van België. Hier spreken ze Frans.'},
+{id:'b12',t:2,n:'Ardennen',ty:'berg',g:ci(5.6,50.1,0.55),h:'Heuvelachtig gebergte in het zuiden van België en Luxemburg.'},
+{id:'b13',t:2,n:'Benelux',ty:'groep',g:{k:'multi',p:['NL','BE','LU'],a:[5.3,51.4]},h:'Be-Ne-Lux: BElgië, NEderland en LUXemburg samen.'},
+{id:'b14',t:2,n:'Noordzee',ty:'zee',g:ci(3.0,52.8,0.8),h:'De zee ten westen van Nederland.'},
+{id:'d1',t:3,n:'Duitsland',ty:'land',g:poly('DE'),h:'Groot land ten oosten van Nederland.'},
+{id:'d2',t:3,n:'Berlijn',ty:'stad',g:pt(13.4,52.52),h:'Hoofdstad van Duitsland, in het oosten.'},
+{id:'d3',t:3,n:'Hamburg',ty:'stad',g:pt(9.99,53.55),h:'Grote havenstad in het noorden, aan de Elbe.'},
+{id:'d4',t:3,n:'Keulen',ty:'stad',g:pt(6.96,50.94),h:'Aan de Rijn, in het westen, dichtbij België. Beroemde dom.'},
+{id:'d5',t:3,n:'München',ty:'stad',g:pt(11.58,48.14),h:'Grote stad in het zuiden, in Beieren, dichtbij de Alpen.'},
+{id:'d6',t:3,n:'Rijn',ty:'rivier',g:ln('RIJN'),h:'Stroomt van zuid naar noord door het westen van Duitsland.'},
+{id:'d7',t:3,n:'Donau',ty:'rivier',g:ln('DONAU'),h:'Rivier in het zuiden die van west naar oost stroomt.'},
+{id:'d8',t:3,n:'Noordzee',ty:'zee',g:ci(6.8,54.3,0.8),h:'De zee in het noordwesten.'},
+{id:'d9',t:3,n:'Oostzee',ty:'zee',g:ci(13.6,54.9,0.8),h:'De zee in het noordoosten.'},
+{id:'d10',t:3,n:'Ruhrgebied',ty:'gebied',g:ci(7.3,51.5,0.35),h:'Industriegebied in het westen, in Noordrijn-Westfalen.'},
+{id:'d11',t:3,n:'Frankfurt',ty:'stad',g:pt(8.68,50.11),h:'Bankenstad in het midden-westen, bij de Rijn.'},
+{id:'d12',t:3,n:'Dresden',ty:'stad',g:pt(13.74,51.05),h:'Stad in het oosten, aan de Elbe.'},
+{id:'d13',t:3,n:'Stuttgart',ty:'stad',g:pt(9.18,48.78),h:'Stad in het zuidwesten.'},
+{id:'d14',t:3,n:'Beieren',ty:'gebied',g:ci(11.5,49.0,0.9),alt:['bayern'],h:'Grote deelstaat in het zuidoosten, met München.'},
+{id:'d15',t:3,n:'Alpen',ty:'berg',g:ci(10.8,47.5,0.5),h:'Hoog gebergte helemaal in het zuiden.'},
+{id:'d16',t:3,n:'Noordrijn-Westfalen',ty:'gebied',g:ci(7.8,51.3,0.85),h:'Deelstaat in het westen, naast Nederland. Met Keulen en het Ruhrgebied.'},
+{id:'d17',t:3,n:'Elbe',ty:'rivier',g:ln('ELBE'),h:'Rivier langs Dresden en Hamburg naar de Noordzee.'},
+{id:'f1',t:4,n:'Frankrijk',ty:'land',g:poly('FR'),h:'Groot land ten zuiden van België, met Parijs.'},
+{id:'f2',t:4,n:'Parijs',ty:'stad',g:pt(2.35,48.86),h:'Hoofdstad aan de Seine, in het noorden.'},
+{id:'f3',t:4,n:'Bordeaux',ty:'stad',g:pt(-0.58,44.84),h:'Stad in het zuidwesten, bij de Atlantische kust.'},
+{id:'f4',t:4,n:'Lyon',ty:'stad',g:pt(4.84,45.76),h:'Stad in het oosten aan de Rhône.'},
+{id:'f5',t:4,n:'Marseille',ty:'stad',g:pt(5.37,43.3),h:'Havenstad in het zuiden aan de Middellandse Zee.'},
+{id:'f6',t:4,n:'Rhône',ty:'rivier',g:ln('RHONE'),alt:['rhone'],h:'Rivier uit de Alpen via Lyon naar de Middellandse Zee.'},
+{id:'f7',t:4,n:'Seine',ty:'rivier',g:ln('SEINE'),h:'Rivier door Parijs naar het Kanaal.'},
+{id:'f8',t:4,n:'Atlantische Oceaan',ty:'zee',g:ci(-3.6,45.6,0.9),alt:['atlantische zee'],h:'De grote oceaan aan de westkant.'},
+{id:'f9',t:4,n:'Middellandse Zee',ty:'zee',g:ci(5.0,42.35,0.7),h:'De zee aan de zuidkant.'},
+{id:'f10',t:4,n:'Pyreneeën',ty:'berg',g:ci(0.4,42.75,0.8),alt:['pyreneen'],h:'Gebergte op de grens met Spanje.'},
+{id:'f11',t:4,n:'Alpen',ty:'berg',g:ci(6.5,45.2,0.7),h:'Gebergte in het oosten, bij Italië en Zwitserland.'},
+{id:'f12',t:4,n:'Het Kanaal',ty:'zee',g:ci(-1.0,50.2,0.6),alt:['kanaal','het kanaal'],h:'Zee tussen Frankrijk en het Verenigd Koninkrijk.'},
+{id:'f13',t:4,n:'Corsica',ty:'eiland',g:poly('CO'),h:'Eiland in de Middellandse Zee.'},
+{id:'f14',t:4,n:'Bretagne',ty:'gebied',g:ci(-3.0,48.2,0.8),h:'Westelijke punt van Frankrijk.'},
+{id:'f15',t:4,n:'Normandië',ty:'gebied',g:ci(0.0,49.05,0.75),alt:['normandie'],h:'Gebied in het noorden, aan Het Kanaal.'},
+{id:'f16',t:4,n:'Straatsburg',ty:'stad',g:pt(7.75,48.58),h:'Stad aan de Rijn, bij de Duitse grens.'},
+{id:'f17',t:4,n:'Hoogste top Mont Blanc',ty:'top',g:pt(6.87,45.83),alt:['mont blanc'],h:'Hoogste berg van de Alpen, bij Italië.'},
+{id:'f18',t:4,n:'Monaco',ty:'land',g:pt(7.42,43.74),h:'Piepklein land aan de zuidoostkust.'},
+{id:'f19',t:4,n:'Rijn',ty:'rivier',g:ln('RIJNFR'),h:'Rivier aan de oostgrens, bij Duitsland en Straatsburg.'},
+{id:'f20',t:4,n:'Calais',ty:'stad',g:pt(1.85,50.95),h:'Havenstad in het noorden, aan Het Kanaal.'}
+];
+const BY={};ITEMS.forEach(i=>BY[i.id]=i);
+const QT={land:'Welk land is dit?',stad:'Welke stad is dit?',rivier:'Welke rivier is dit?',zee:'Welke zee is dit?',gebied:'Welk gebied is dit?',berg:'Welk gebergte is dit?',eiland:'Welk eiland is dit?',groep:'Welke groep landen is dit?',top:'Wat is deze top?'};
+const PLAN=[
+['2026-12-14','new',2,5,'Benelux leren (deel 1)'],['2026-12-15','new',2,5,'Benelux leren (deel 2)'],['2026-12-16','new',2,4,'Benelux leren (deel 3)'],
+['2026-12-17','new',3,5,'Duitsland leren (deel 1)'],['2026-12-18','new',3,4,'Duitsland leren (deel 2)'],['2026-12-19','new',3,4,'Duitsland leren (deel 3)'],['2026-12-20','new',3,4,'Duitsland leren (deel 4)'],
+['2026-12-21','rev',0,0,'Herhalen Benelux + Duitsland'],['2026-12-22','rev',0,0,'Herhalen Benelux + Duitsland'],['2026-12-23','light',0,0,'Korte ronde'],
+['2026-12-24','light',0,0,'Kerst: heel kort'],['2026-12-25','off',0,0,'Vrij! (extra oefenen mag)'],['2026-12-26','light',0,0,'Korte ronde'],
+['2026-12-27','new',4,4,'Frankrijk leren (deel 1)'],['2026-12-28','new',4,4,'Frankrijk leren (deel 2)'],['2026-12-29','new',4,4,'Frankrijk leren (deel 3)'],['2026-12-30','new',4,4,'Frankrijk leren (deel 4)'],['2026-12-31','new',4,4,'Frankrijk leren (deel 5)'],
+['2027-01-01','light',0,0,'Korte ronde'],['2027-01-02','rev',0,0,'Herhalen alles'],['2027-01-03','rev',0,0,'Herhalen Toets 1'],
+['2027-01-04','rev',0,0,'Herhalen Toets 1 (zwakke plekken)'],['2027-01-05','boss','A',0,'Eindbaas Toets 1'],['2027-01-06','light',0,0,'Rustig laatste ronde'],
+['2027-01-07','test','A',0,'TOETS 1 (Benelux + Duitsland)'],
+['2027-01-08','rev',0,0,'Frankrijk herhalen'],['2027-01-09','rev',0,0,'Frankrijk herhalen'],['2027-01-10','rev',0,0,'Frankrijk herhalen'],['2027-01-11','rev',0,0,'Frankrijk zwakke plekken'],
+['2027-01-12','boss','B',0,'Eindbaas Toets 2'],['2027-01-13','light',0,0,'Rustig laatste ronde'],['2027-01-14','test','B',0,'TOETS 2 (Frankrijk)']
+];
+const BADGES=[
+['first','🚀','Eerste stap','Eerste missie of oefenronde klaar'],['str3','🔥','3 dagen op rij','3 dagen achter elkaar geoefend'],['str7','🌋','7 dagen op rij','Een hele week volgehouden'],
+['run10','⚡','Bliksem','10 goede antwoorden achter elkaar'],['perfect','🌟','Foutloos','Een ronde van minstens 8 vragen zonder fout'],
+['city','🏙️','Stedenjager','Alle steden minstens niveau 3'],['river','🌊','Rivierkenner','Alle rivieren minstens niveau 3'],
+['m2','🌷','Benelux-meester','Alles van Benelux minstens niveau 3'],['m3','🥨','Duitsland-meester','Alles van Duitsland minstens niveau 3'],['m4','🥖','Frankrijk-meester','Alles van Frankrijk minstens niveau 3'],
+['bossA','👹','Baas 1 verslagen','Eindbaas Toets 1 verslagen'],['bossB','🐲','Baas 2 verslagen','Eindbaas Toets 2 verslagen'],
+['xp300','🥉','300 XP','300 punten'],['xp1000','🥈','1000 XP','1000 punten'],['xp2000','🥇','2000 XP','2000 punten'],['typer','⌨️','Topograaf','20 namen goed uit het hoofd getypt']
+];
+const TITLES=['Reiziger','Ontdekker','Navigator','Kaartlezer','Kapitein','Kaartmeester','Topo-held','Europa-expert'];
+const KEY='finnTopo1';
+let ST=null;try{ST=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}ST=ST||{xp:0,items:{},days:{},badges:[],typed:0};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ds(new Date());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ds(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const $=s=>document.querySelector(s);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-().,]/g,' ').replace(/\s+/g,' ').trim();
+function lev(a,b){const m=[];for(let i=0;i<=a.length;i++){m[i]=[i];}for(let j=1;j<=b.length;j++)m[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return m[a.length][b.length]}
+function check(it,txt){const t=norm(txt);if(!t)return 'no';const names=[it.n,...(it.alt||[])].map(norm);if(names.includes(t))return 'ok';if(names.some(n=>n.length>=5&&lev(n,t)<=1))return 'near';return 'no'}
+const rec=id=>ST.items[id]||(ST.items[id]={box:0,due:today(),seen:false,ok:0,bad:0});
+const testOf=it=>TESTS[TEG[it.t].test];
+const INTERVAL=[0,1,2,4,7,12];
+function answered(id,res){
+ const r=rec(id),it=BY[id],t=today();r.seen=true;
+ if(res==='ok'){r.ok++;r.box=Math.min(5,r.box+1);let due=addDays(t,INTERVAL[r.box]);const cap=addDays(testOf(it).date,-1);const lim=cap<addDays(t,1)?addDays(t,1):cap;r.due=due<lim?due:lim}
+ else if(res==='no'){r.bad++;r.box=Math.max(0,r.box-2);r.due=t}
+ save()}
+function dayLog(){const t=today();return ST.days[t]||(ST.days[t]={q:0,done:false})}
+function streak(){let s=0,d=today();const act=x=>ST.days[x]&&ST.days[x].q>=5;if(!act(d))d=addDays(d,-1);while(act(d)){s++;d=addDays(d,-1)}return s}
+const level=()=>Math.floor(ST.xp/120)+1;
+function tegelPct(t){const l=ITEMS.filter(i=>i.t==t);return Math.round(100*l.reduce((s,i)=>s+Math.min(4,rec(i.id).seen?rec(i.id).box:0)/4,0)/l.length)}
+const mastered=l=>l.every(i=>rec(i.id).box>=3);
+function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),3200)}
+function giveBadge(k){if(!ST.badges.includes(k)){ST.badges.push(k);const b=BADGES.find(x=>x[0]==k);toast('Nieuwe badge! '+b[1]+' '+b[2]);save()}}
+function evalBadges(S){
+ if(S&&S.total>0)giveBadge('first');const s=streak();if(s>=3)giveBadge('str3');if(s>=7)giveBadge('str7');
+ if(S&&S.maxRun>=10)giveBadge('run10');if(S&&S.total>=8&&S.wrong===0)giveBadge('perfect');
+ if(mastered(ITEMS.filter(i=>i.ty=='stad')))giveBadge('city');if(mastered(ITEMS.filter(i=>i.ty=='rivier')))giveBadge('river');
+ [2,3,4].forEach(t=>{if(mastered(ITEMS.filter(i=>i.t==t)))giveBadge('m'+t)});
+ if(ST.xp>=300)giveBadge('xp300');if(ST.xp>=1000)giveBadge('xp1000');if(ST.xp>=2000)giveBadge('xp2000');if(ST.typed>=20)giveBadge('typer')}
+
+/* ---------- kaart ---------- */
+function proj(t){const[a,b,c,d]=TEG[t].view;const k=Math.cos((c+d)/2*Math.PI/180);const sc=600/((b-a)*k);const H=(d-c)*sc;return{W:600,H,sc,x:lon=>(lon-a)*k*sc,y:lat=>(d-lat)*sc,k}}
+function anchor(it){const g=it.g;if(g.k=='pt'||g.k=='circ')return[g.x,g.y];if(g.k=='line'){const l=L[g.l];return l[Math.floor(l.length/2)]}if(g.k=='multi')return g.a;const p=P[g.p];return[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length]}
+function mapSVG(t,hl,nums){
+ const pr=proj(t);const pp=n=>P[n].map(q=>pr.x(q[0]).toFixed(1)+','+pr.y(q[1]).toFixed(1)).join(' ');
+ let s='<svg class="map" viewBox="0 0 600 '+pr.H.toFixed(0)+'">';
+ for(const n in P)s+='<polygon points="'+pp(n)+'" fill="#ece8d2" stroke="#8d8a78" stroke-width="1.5"/>';
+ if(hl){const g=hl.g;
+  if(g.k=='poly')s+='<polygon class="pulse" points="'+pp(g.p)+'" fill="#ff7043" fill-opacity=".85" stroke="#bf360c" stroke-width="2.5"/>';
+  if(g.k=='multi')g.p.forEach(n=>s+='<polygon class="pulse" points="'+pp(n)+'" fill="#ff7043" fill-opacity=".85" stroke="#bf360c" stroke-width="2.5"/>');
+  if(g.k=='line')s+='<polyline class="pulse" fill="none" stroke="#d81b60" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" points="'+L[g.l].map(q=>pr.x(q[0]).toFixed(1)+','+pr.y(q[1]).toFixed(1)).join(' ')+'"/>';
+  if(g.k=='circ')s+='<circle class="pulse" cx="'+pr.x(g.x)+'" cy="'+pr.y(g.y)+'" r="'+(g.r*pr.sc)+'" fill="#e53935" fill-opacity=".28" stroke="#c62828" stroke-width="3" stroke-dasharray="8 5"/>';
+  if(g.k=='pt')s+='<circle class="pulse" cx="'+pr.x(g.x)+'" cy="'+pr.y(g.y)+'" r="10" fill="#e53935" stroke="#fff" stroke-width="3"/>'}
+ if(nums){nums.forEach((it,i)=>{const a=anchor(it);const x=pr.x(a[0]),y=pr.y(a[1]);const g=it.g;
+  if(g.k=='line')s+='<polyline fill="none" stroke="#d81b60" stroke-width="3" points="'+L[g.l].map(q=>pr.x(q[0]).toFixed(1)+','+pr.y(q[1]).toFixed(1)).join(' ')+'"/>';
+  if(g.k=='circ')s+='<circle cx="'+x+'" cy="'+y+'" r="'+(g.r*pr.sc)+'" fill="none" stroke="#c62828" stroke-width="2" stroke-dasharray="6 4"/>'});
+  nums.forEach((it,i)=>{const a=anchor(it);const x=pr.x(a[0]),y=pr.y(a[1]);s+='<circle cx="'+x+'" cy="'+y+'" r="11" fill="#fff" stroke="#1e88e5" stroke-width="2"/><text x="'+x+'" y="'+(y+4.5)+'" font-size="13" font-weight="700" text-anchor="middle" fill="#0d47a1">'+(i+1)+'</text>'})}
+ return s+'</svg>'}
+
+/* ---------- sessies ---------- */
+let V={v:'home'},S=null;
+function planFor(d){return PLAN.find(p=>p[0]==d)}
+function nextTestKey(){const t=today();return TESTS.A.date>=t?'A':'B'}
+function dueItems(tegels){const t=today();return ITEMS.filter(i=>tegels.includes(i.t)&&rec(i.id).seen&&rec(i.id).due<=t)}
+function weakItems(tegels){return ITEMS.filter(i=>tegels.includes(i.t)&&rec(i.id).seen).sort((a,b)=>rec(a.id).box-rec(b.id).box)}
+function startMission(){
+ const p=planFor(today());const all=[2,3,4];
+ let q=[],tg=all;const kA=nextTestKey();
+ if(p&&p[1]=='new'){const t=p[2];const un=ITEMS.filter(i=>i.t==t&&!rec(i.id).seen).slice(0,p[3]);un.forEach(i=>q.push({id:i.id,m:'learn'}));
+  const due=shuf(dueItems(all)).slice(0,10);un.forEach(i=>q.push({id:i.id,m:'q'}));due.forEach(i=>q.push({id:i.id,m:'q'}));
+  q=q.filter(x=>x.m=='learn').concat(shuf(q.filter(x=>x.m=='q')))}
+ else{const n=p&&p[1]=='light'?6:p&&p[1]=='test'?8:10;tg=TESTS[kA].tegels;let l=shuf(dueItems(tg));if(l.length<n)l=l.concat(weakItems(tg).filter(i=>!l.includes(i)).slice(0,n-l.length));
+  if(l.length<n&&p&&p[1]!='light'){l=l.concat(weakItems(all).filter(i=>!l.includes(i)));}
+  l=l.slice(0,n);q=l.map(i=>({id:i.id,m:'q'}))}
+ if(!q.length){toast('Er is nog niets te herhalen. Begin met Leren!');return}
+ S={kind:'mission',queue:q,i:0,total:0,right:0,wrong:0,run:0,maxRun:0,xp:0,retry:{},wrongIds:[]};go('play')}
+function startFree(t){
+ let l=ITEMS.filter(i=>i.t==t&&rec(i.id).seen);if(l.length<3){toast('Leer eerst een paar namen bij "Leren"');return}
+ l=shuf(l).sort((a,b)=>rec(a.id).box-rec(b.id).box).slice(0,12);
+ S={kind:'free',queue:shuf(l).map(i=>({id:i.id,m:'q'})),i:0,total:0,right:0,wrong:0,run:0,maxRun:0,xp:0,retry:{},wrongIds:[]};go('play')}
+function startBoss(k){
+ const l=ITEMS.filter(i=>TESTS[k].tegels.includes(i.t));
+ S={kind:'boss',key:k,queue:shuf(l).map(i=>({id:i.id,m:'q',type:1})),i:0,total:0,right:0,wrong:0,run:0,maxRun:0,xp:0,retry:{},wrongIds:[],hearts:5,hp:l.length,hp0:l.length};go('play')}
+function go(v,x){V={v,x};render();window.scrollTo(0,0)}
+function finishSession(){
+ const d=dayLog();d.q+=S.total;
+ if(S.kind=='mission'){d.done=true}
+ let bonus=0;if(S.kind=='boss'&&S.hp<=0){giveBadge('boss'+S.key);bonus=100;ST.bossBest=ST.bossBest||{};}
+ if(S.total>=8&&S.wrong==0)bonus+=30;
+ S.xp+=bonus;ST.xp+=bonus;save();evalBadges(S);go('result')}
+
+/* ---------- views ---------- */
+function render(){const a=$('#app');({home:vHome,play:vPlay,result:vResult,learn:vLearn,badges:vBadges,plan:vPlan,blank:vBlank,parent:vParent})[V.v](a)}
+function days(k){return diff(today(),TESTS[k].date)}
+function vHome(a){
+ const lv=level(),xpIn=ST.xp%120,p=planFor(today()),dl=dayLog(),st=streak();
+ const tA=days('A'),tB=days('B');
+ let h='<div class="card"><div class="top"><div class="avatar">🧭</div><div style="flex:1"><h2 style="margin:0">Finns Europa-Expeditie</h2><div class="small">Level '+lv+' · '+TITLES[Math.min(TITLES.length-1,lv-1)]+' · '+ST.xp+' XP</div><div class="bar xp"><i style="width:'+(xpIn/120*100)+'%"></i></div></div><div style="text-align:center"><div style="font-size:28px">🔥</div><b>'+st+'</b></div></div></div>';
+ h+='<div class="card"><b>📅 Toets 1</b> (Benelux + Duitsland): '+(tA>0?'over '+tA+' dagen':tA==0?'<b>vandaag!</b>':'geweest')+'<br><b>📅 Toets 2</b> (Frankrijk): '+(tB>0?'over '+tB+' dagen':tB==0?'<b>vandaag!</b>':'geweest')+'</div>';
+ h+='<div class="card"><h3>🎯 Missie van vandaag</h3>';
+ if(p){h+='<div>'+p[4]+'</div>';
+  if(p[1]=='off')h+='<div class="small">Vandaag mag je vrij zijn. Wil je toch? Gewoon oefenen kan hieronder.</div>';
+  else if(p[1]=='boss')h+='<button class="btn big red" onclick="startBoss(\''+p[2]+'\')">⚔️ Versla de eindbaas!</button>';
+  else h+=(dl.done?'<div class="msg ok">✅ Missie van vandaag is klaar! Extra oefenen levert nog steeds XP op.</div>':'')+'<button class="btn big" onclick="startMission()">'+(dl.done?'Nog een ronde':'▶ Start missie')+'</button>';
+ }else{h+=today()<PLAN[0][0]?'<div>De expeditie begint morgen (14 december). Vanavond mag je alvast kijken bij “Leren”.</div>':'<div>Geen vaste missie vandaag. Oefen vrij!</div>'}
+ h+='</div>';
+ const nodes=[['🌷','Benelux',2],['🥨','Duitsland',3],['👹','Baas 1','bossA'],['🥖','Frankrijk',4],['🐲','Baas 2','bossB']];
+ h+='<div class="card"><b>🗺️ Je route</b><div class="route">';
+ let nowSet=false;nodes.forEach((n,i)=>{let done=typeof n[2]=='number'?tegelPct(n[2])>=75:ST.badges.includes(n[2]);let cls=done?'done':(!nowSet?'now':'');if(!done&&!nowSet)nowSet=true;h+=(i?'<span class="arrow">➜</span>':'')+'<div class="node '+cls+'"><b>'+n[0]+'</b>'+n[1]+(typeof n[2]=='number'?'<br>'+tegelPct(n[2])+'%':'')+'</div>'});
+ h+='</div></div>';
+ for(const t in TEG){const T=TEG[t],pc=tegelPct(t);h+='<div class="card"><h3>'+T.emoji+' Tegel '+t+' · '+T.name+'</h3><div class="bar"><i style="width:'+pc+'%"></i></div><div class="small">'+pc+'% geleerd</div><button class="btn" onclick="go(\'learn\','+t+')">📖 Leren</button><button class="btn green" onclick="startFree('+t+')">🎮 Oefenen</button><button class="btn grey" onclick="go(\'blank\','+t+')">🖨️ Blanco kaart</button></div>'}
+ h+='<div class="card"><h3>👹 Eindbazen</h3><button class="btn red" onclick="startBoss(\'A\')">Toets 1 simulatie</button><button class="btn red" onclick="startBoss(\'B\')">Toets 2 simulatie</button><div class="small">Alles uit het hoofd typen. 5 hartjes. Je krijgt een cijfer.</div></div>';
+ h+='<button class="btn purple" onclick="go(\'badges\')">🏅 Badges ('+ST.badges.length+'/'+BADGES.length+')</button><button class="btn grey" onclick="go(\'plan\')">📅 Planning</button><button class="btn grey" onclick="go(\'parent\')">⚙️ Ouders</button>';
+ a.innerHTML=h}
+function vLearn(a){const t=V.x;const l=ITEMS.filter(i=>i.t==t);const idx=V.idx||0;const it=l[idx];V.idx=idx;rec(it.id).seen=true;save();
+ a.innerHTML='<button class="btn grey" onclick="go(\'home\')">⬅ Terug</button><div class="card"><div class="small">Kaartje '+(idx+1)+' van '+l.length+' · '+TEG[t].name+'</div>'+mapSVG(t,it)+'<h2 style="font-size:30px;text-align:center">'+it.n+'</h2><div class="small" style="text-align:center">('+it.ty+')</div><div class="msg ok">💡 '+it.h+'</div><div style="margin-top:8px"><button class="btn grey" '+(idx==0?'disabled':'')+' onclick="V.idx--;render()">⬅</button><button class="btn" '+(idx==l.length-1?'disabled':'')+' onclick="V.idx++;render()">Volgende ➡</button></div></div>'}
+function opts(it){const same=ITEMS.filter(i=>i.ty==it.ty&&norm(i.n)!=norm(it.n));let pool=shuf(same.filter(i=>i.t==it.t)).concat(shuf(same.filter(i=>i.t!=it.t)));
+ const out=[],seen=new Set([norm(it.n)]);for(const i of pool){if(!seen.has(norm(i.n))){seen.add(norm(i.n));out.push(i.n)}if(out.length==3)break}
+ if(out.length<3){for(const i of shuf(ITEMS)){if(!seen.has(norm(i.n))){seen.add(norm(i.n));out.push(i.n)}if(out.length==3)break}}
+ return shuf(out.concat([it.n]))}
+function vPlay(a){
+ const q=S.queue[S.i];if(!q){finishSession();return}
+ const it=BY[q.id];let h='<button class="btn grey" onclick="if(confirm(\'Stoppen? Je voortgang blijft bewaard.\'))finishSession()">✖ Stop</button>';
+ h+='<div class="card">';
+ if(S.kind=='boss')h+='<div class="boss">'+(S.hp<=0?'💀':'👹')+'</div><div class="bar"><i style="width:'+(S.hp/S.hp0*100)+'%;background:#e53935"></i></div><div class="hearts">'+'❤️'.repeat(S.hearts)+'🖤'.repeat(5-S.hearts)+'</div>';
+ else h+='<div class="bar"><i style="width:'+(S.i/S.queue.length*100)+'%"></i></div>';
+ if(q.m=='learn'){
+  h+='<div class="small">Nieuw! Kijk goed en onthoud het.</div>'+mapSVG(it.t,it)+'<h2 style="font-size:30px;text-align:center">'+it.n+'</h2><div class="small" style="text-align:center">('+it.ty+')</div><div class="msg ok">💡 '+it.h+'</div><button class="btn big" onclick="rec(\''+it.id+'\').seen=true;save();S.i++;render()">Onthouden! ➡</button></div>';a.innerHTML=h;return}
+ const typed=q.type||rec(it.id).box>=2;q.typed=typed;
+ h+='<div class="small">'+TEG[it.t].name+' · niveau '+rec(it.id).box+'</div>'+mapSVG(it.t,it)+'<h3>'+QT[it.ty]+'</h3><div id="fb"></div>';
+ if(typed)h+='<input id="ans" class="ans" autocomplete="off" autocapitalize="off" placeholder="Typ de naam..." onkeydown="if(event.key==\'Enter\')submitAns()"><button class="btn big green" id="go" onclick="submitAns()">Controleer</button>';
+ else{h+='<div class="choices" id="ch">';opts(it).forEach(o=>h+='<button class="btn" data-n="'+o+'" onclick="pick(this)">'+o+'</button>');h+='</div>'}
+ h+='<button class="btn grey" id="hint" onclick="$(\'#fb\').innerHTML=\'<div class=&quot;msg near&quot;>💡 '+it.h.replace(/'/g,"\\'")+'</div>\';S.hinted=true">💡 Hint (−5 XP)</button></div>';
+ a.innerHTML=h;S.hinted=false;if(typed)$('#ans').focus()}
+function pick(b){const q=S.queue[S.i],it=BY[q.id];const ok=norm(b.dataset.n)==norm(it.n);document.querySelectorAll('#ch .btn').forEach(x=>{x.disabled=true;if(norm(x.dataset.n)==norm(it.n))x.classList.add('ok')});if(!ok)b.classList.add('no');resolve(ok?'ok':'no',false)}
+function submitAns(){const q=S.queue[S.i],it=BY[q.id];const r=check(it,$('#ans').value);$('#ans').disabled=true;$('#go').style.display='none';resolve(r,true)}
+function resolve(r,typed){
+ const q=S.queue[S.i],it=BY[q.id];S.total++;let gain=0;
+ if(r=='ok'){S.right++;S.run++;S.maxRun=Math.max(S.maxRun,S.run);gain=(typed?20:10)+(S.run>=5?5:0)-(S.hinted?5:0);if(typed)ST.typed++;answered(it.id,'ok');if(S.kind=='boss')S.hp--;
+  $('#fb').innerHTML='<div class="msg ok">✅ Goed! '+it.n+'</div>'}
+ else if(r=='near'){S.run=0;gain=5;
+  $('#fb').innerHTML='<div class="msg near">🤏 Bijna! Schrijf het zo: <b>'+it.n+'</b></div>';if(!S.retry[it.id]){S.retry[it.id]=1;S.queue.push({id:it.id,m:'q',type:q.type})}}
+ else{S.wrong++;S.run=0;answered(it.id,'no');if(!S.wrongIds.includes(it.id))S.wrongIds.push(it.id);if(S.kind=='boss')S.hearts--;
+  $('#fb').innerHTML='<div class="msg no">❌ Het was: <b>'+it.n+'</b><br>💡 '+it.h+'</div>';if(S.kind!='boss'&&!S.retry[it.id]){S.retry[it.id]=1;S.queue.push({id:it.id,m:'q'})}}
+ gain=Math.max(0,gain);S.xp+=gain;ST.xp+=gain;save();
+ const end=S.kind=='boss'&&(S.hearts<=0||S.hp<=0);
+ const hint=$('#hint');if(hint)hint.style.display='none';
+ const nb=document.createElement('button');nb.className='btn big';nb.textContent=(end?'Klaar':'Volgende ➡')+(gain?'  (+'+gain+' XP)':'');nb.onclick=()=>{if(end){S.i=S.queue.length;finishSession()}else{S.i++;render()}};$('#fb').appendChild(nb)}
+function vResult(a){
+ const pc=S.total?Math.round(100*S.right/S.total):0;const stars=pc>=90?'⭐⭐⭐':pc>=70?'⭐⭐':pc>=40?'⭐':'';
+ let h='<div class="card" style="text-align:center"><h2>'+(S.kind=='boss'?(S.hp<=0?'🏆 Eindbaas verslagen!':'💀 De baas wint... nu nog niet!'):'Klaar!')+'</h2><div style="font-size:44px">'+stars+'</div><p>'+S.right+' van '+S.total+' goed ('+pc+'%)<br><b>+'+S.xp+' XP</b></p>';
+ if(S.kind=='boss'){const g=Math.max(1,Math.min(10,1+9*S.right/Math.max(1,S.hp0)));h+='<p>Toetscijfer als het echt was: <b>'+g.toFixed(1)+'</b></p>'}
+ if(S.wrongIds.length)h+='<div class="msg no" style="text-align:left"><b>Nog oefenen:</b><br>'+S.wrongIds.map(i=>BY[i].n+' ('+TEG[BY[i].t].name+')').join('<br>')+'</div>';
+ h+='<button class="btn big" onclick="go(\'home\')">Naar de kaart 🧭</button></div>';a.innerHTML=h}
+function vBadges(a){a.innerHTML='<button class="btn grey" onclick="go(\'home\')">⬅ Terug</button><h2>🏅 Badges</h2><div class="badges">'+BADGES.map(b=>'<div class="badge '+(ST.badges.includes(b[0])?'':'locked')+'"><span>'+b[1]+'</span><b>'+b[2]+'</b><div class="small">'+b[3]+'</div></div>').join('')+'</div>'}
+function vPlan(a){const t=today();let h='<button class="btn grey" onclick="go(\'home\')">⬅ Terug</button><h2>📅 Planning</h2><div class="card"><table>';
+ PLAN.forEach(p=>{const d=parse(p[0]);const dn=['zo','ma','di','wo','do','vr','za'][d.getDay()];const done=ST.days[p[0]]&&ST.days[p[0]].done;h+='<tr class="'+(p[0]==t?'today':p[0]<t?'past':'')+'"><td>'+dn+' '+d.getDate()+'-'+(d.getMonth()+1)+'</td><td>'+p[4]+'</td><td>'+(done?'✅':p[1]=='test'?'📝':p[1]=='boss'?'👹':'')+'</td></tr>'});
+ a.innerHTML=h+'</table></div><div class="small">Mist hij een dag? Geen probleem: de volgende missie pakt de nog niet geleerde namen op, en vergeten namen komen vanzelf terug.</div>'}
+function vBlank(a){const t=V.x,l=ITEMS.filter(i=>i.t==t);const show=V.ans;
+ a.innerHTML='<div class="noprint"><button class="btn grey" onclick="go(\'home\')">⬅ Terug</button><button class="btn" onclick="window.print()">🖨️ Printen</button><button class="btn purple" onclick="V.ans=!V.ans;render()">'+(show?'Antwoorden verbergen':'Antwoorden tonen')+'</button></div><div class="card"><h2>Tegel '+t+' · '+TEG[t].name+' (blanco)</h2>'+mapSVG(t,null,l)+'<p>Schrijf de naam bij elk nummer:</p><ol class="names">'+l.map(i=>'<li style="margin-bottom:6px">'+(show?'<b>'+i.n+'</b>':'______________________')+'</li>').join('')+'</ol></div>'}
+function vParent(a){a.innerHTML='<button class="btn grey" onclick="go(\'home\')">⬅ Terug</button><div class="card"><h2>⚙️ Ouders</h2><p>Voortgang staat alleen op dit apparaat, in deze browser.</p><table>'+ITEMS.map(i=>{const r=rec(i.id);return '<tr><td>'+TEG[i.t].name+'</td><td>'+i.n+'</td><td>niv. '+(r.seen?r.box:'-')+'</td><td>✔'+r.ok+' ✖'+r.bad+'</td></tr>'}).join('')+'</table><button class="btn red" onclick="if(confirm(\'Alles wissen?\')){try{localStorage.removeItem(KEY)}catch(e){}location.reload()}">Alles resetten</button></div>'}
+try{render()}catch(e){document.getElementById('app').innerHTML='<div class="card">Er ging iets mis: '+e.message+'</div>'}
+</script></body></html>
