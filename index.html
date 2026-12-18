@@ -197,6 +197,14 @@ function mapSVG(t,hl,nums){
  s+='<path d="'+dPath(pr,geo('MEREN'))+'" fill="#cfe8f7" stroke="#a9cfe6" stroke-width="1" fill-rule="evenodd"/>';
  if(nums){
   for(let i=0;i<nums.length;i++){const g=nums[i].g;if(g.k=='line')s+='<path d="'+lPath(pr,geo(g.l))+'" fill="none" stroke="#d81b60" stroke-width="3" stroke-linecap="round"/>'}
+  for(let i=0;i<nums.length;i++){const g=nums[i].g;
+   if(g.k=='poly'){const k=g.p;
+    if(SEA_SPOT[k]||BASE.indexOf(k)>=0)continue;
+    if(BERGEN.indexOf(k)>=0){s+='<path d="'+dPath(pr,geo(k))+'" fill="#ffe0b2" stroke="#a1887f" stroke-width="1.6" fill-rule="evenodd"/><path d="'+dPath(pr,geo(k))+'" fill="url(#berg)" stroke="#8d6e63" stroke-width="1.8" fill-rule="evenodd"/>'}
+    else s+='<path d="'+dPath(pr,geo(k))+'" fill="#ffb74d" fill-opacity=".22" stroke="#8d6e63" stroke-width="1.8" stroke-dasharray="7 5" fill-rule="evenodd"/>';
+   }
+   if(g.k=='multi'){for(let j=0;j<g.p.length;j++){s+='<path d="'+dPath(pr,geo(g.p[j]))+'" fill="#8bc34a" fill-opacity=".2" stroke="#558b2f" stroke-width="1.8" stroke-dasharray="7 5" fill-rule="evenodd"/>'}}
+  }
   for(let i=0;i<nums.length;i++){const a=anchor(nums[i]);const x=pr.x(a[0]),y=pr.y(a[1]);
    s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="11" fill="#fff" stroke="#1e88e5" stroke-width="2"/><text x="'+x.toFixed(1)+'" y="'+(y+4.5).toFixed(1)+'" font-size="13" font-weight="700" text-anchor="middle" fill="#0d47a1">'+(i+1)+'</text>'}
  }
