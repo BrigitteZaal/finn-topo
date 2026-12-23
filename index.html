@@ -139,8 +139,8 @@ const testOf=it=>TESTS[TEG[it.t].test];
 const INTERVAL=[0,1,2,4,7,12];
 function answered(id,res){
  const r=rec(id),it=BY[id],t=today();r.seen=true;
- if(res==='ok'){r.ok++;r.box=Math.min(5,r.box+1);let due=addDays(t,INTERVAL[r.box]);const cap=addDays(testOf(it).date,-1);const lim=cap<addDays(t,1)?addDays(t,1):cap;r.due=due<lim?due:lim}
- else if(res==='no'){r.bad++;r.box=Math.max(0,r.box-2);r.due=t}
+ if(res==='ok'){r.ok++;r.badStreak=0;r.last='ok';r.box=Math.min(5,r.box+1);let due=addDays(t,INTERVAL[r.box]);const cap=addDays(testOf(it).date,-1);const lim=cap<addDays(t,1)?addDays(t,1):cap;r.due=due<lim?due:lim}
+ else if(res==='no'){r.bad++;r.badStreak=(r.badStreak||0)+1;r.last='no';r.box=Math.max(0,r.box-2);r.due=t}
  save()}
 function dayLog(){const t=today();return ST.days[t]||(ST.days[t]={q:0,done:false})}
 function streak(){let s=0,d=today();const act=x=>ST.days[x]&&ST.days[x].q>=5;if(!act(d))d=addDays(d,-1);while(act(d)){s++;d=addDays(d,-1)}return s}
@@ -235,21 +235,33 @@ function planFor(d){return PLAN.find(p=>p[0]==d)}
 function nextTestKey(){const t=today();return TESTS.A.date>=t?'A':'B'}
 function dueItems(tegels){const t=today();return ITEMS.filter(i=>tegels.includes(i.t)&&rec(i.id).seen&&rec(i.id).due<=t)}
 function weakItems(tegels){return ITEMS.filter(i=>tegels.includes(i.t)&&rec(i.id).seen).sort((a,b)=>rec(a.id).box-rec(b.id).box)}
+function weakScore(it){const r=rec(it.id),t=today();let w=1;
+ w+=(5-Math.min(5,r.box))*1.5;
+ w+=Math.min(4,r.bad||0)*0.7;
+ w+=Math.min(3,r.badStreak||0)*1.3;
+ if(r.last==='no')w+=1.5;
+ w-=Math.min(4,r.ok||0)*0.12;
+ const od=diff(r.due,t);if(od>0)w+=Math.min(6,od)*0.3;
+ return Math.max(0.6,w)}
+function mix(list,n){const a=list.map(it=>({it:it,k:Math.pow(Math.random(),1/weakScore(it))}));
+ a.sort((x,y)=>y.k-x.k);let o=a.map(x=>x.it);
+ for(let i=0;i<o.length;i+=3){const b=o.slice(i,i+3);Array.prototype.splice.apply(o,[i,3].concat(shuf(b)))}
+ return n?o.slice(0,n):o}
 function startMission(){
  const p=planFor(today());const all=[2,3,4];
  let q=[],tg=all;const kA=nextTestKey();
  if(p&&p[1]=='new'){const t=p[2];const un=ITEMS.filter(i=>i.t==t&&!rec(i.id).seen).slice(0,p[3]);un.forEach(i=>q.push({id:i.id,m:'learn'}));
-  const due=shuf(dueItems(all)).slice(0,10);un.forEach(i=>q.push({id:i.id,m:'q'}));due.forEach(i=>q.push({id:i.id,m:'q'}));
+  const due=mix(dueItems(all),10);un.forEach(i=>q.push({id:i.id,m:'q'}));due.forEach(i=>q.push({id:i.id,m:'q'}));
   q=q.filter(x=>x.m=='learn').concat(shuf(q.filter(x=>x.m=='q')))}
- else{const n=p&&p[1]=='light'?6:p&&p[1]=='test'?8:10;tg=TESTS[kA].tegels;let l=shuf(dueItems(tg));if(l.length<n)l=l.concat(weakItems(tg).filter(i=>!l.includes(i)).slice(0,n-l.length));
-  if(l.length<n&&p&&p[1]!='light'){l=l.concat(weakItems(all).filter(i=>!l.includes(i)));}
+ else{const n=p&&p[1]=='light'?6:p&&p[1]=='test'?8:10;tg=TESTS[kA].tegels;let l=mix(dueItems(tg),n);if(l.length<n)l=l.concat(mix(weakItems(tg).filter(i=>!l.includes(i))).slice(0,n-l.length));
+  if(l.length<n&&p&&p[1]!='light'){l=l.concat(mix(weakItems(all).filter(i=>!l.includes(i))));}
   l=l.slice(0,n);q=l.map(i=>({id:i.id,m:'q'}))}
  if(!q.length){toast('Er is nog niets te herhalen. Begin met Leren!');return}
  S={kind:'mission',queue:q,i:0,total:0,right:0,wrong:0,run:0,maxRun:0,xp:0,retry:{},wrongIds:[]};go('play')}
 function startFree(t){
  let l=ITEMS.filter(i=>i.t==t&&rec(i.id).seen);if(l.length<3){toast('Leer eerst een paar namen bij "Leren"');return}
- l=shuf(l).sort((a,b)=>rec(a.id).box-rec(b.id).box).slice(0,12);
- S={kind:'free',queue:shuf(l).map(i=>({id:i.id,m:'q'})),i:0,total:0,right:0,wrong:0,run:0,maxRun:0,xp:0,retry:{},wrongIds:[]};go('play')}
+ l=mix(l,12);
+ S={kind:'free',queue:l.map(i=>({id:i.id,m:'q'})),i:0,total:0,right:0,wrong:0,run:0,maxRun:0,xp:0,retry:{},wrongIds:[]};go('play')}
 function startBoss(k){
  const l=ITEMS.filter(i=>TESTS[k].tegels.includes(i.t));
  S={kind:'boss',key:k,queue:shuf(l).map(i=>({id:i.id,m:'q',type:1})),i:0,total:0,right:0,wrong:0,run:0,maxRun:0,xp:0,retry:{},wrongIds:[],hearts:5,hp:l.length,hp0:l.length};go('play')}
@@ -302,13 +314,26 @@ function vPlay(a){
  h+='<div class="small">'+TEG[it.t].name+' · niveau '+rec(it.id).box+'</div>'+mapSVG(it.t,it)+'<h3>'+QT[it.ty]+'</h3><div id="fb"></div>';
  if(typed)h+='<input id="ans" class="ans" autocomplete="off" autocapitalize="off" placeholder="Typ de naam..." onkeydown="if(event.key==\'Enter\')submitAns()"><button class="btn big green" id="go" onclick="submitAns()">Controleer</button>';
  else{h+='<div class="choices" id="ch">';opts(it).forEach(o=>h+='<button class="btn" data-n="'+o+'" onclick="pick(this)">'+o+'</button>');h+='</div>'}
- h+='<button class="btn grey" id="hint" onclick="$(\'#fb\').innerHTML=\'<div class=&quot;msg near&quot;>💡 '+it.h.replace(/'/g,"\\'")+'</div>\';S.hinted=true">💡 Hint (−5 XP)</button></div>';
- a.innerHTML=h;S.hinted=false;if(typed)$('#ans').focus()}
+ h+='<button class="btn grey" id="hint" onclick="hintClick()">💡 Hint: beginletter</button></div>';
+ a.innerHTML=h;S.hinted=false;S.hintLvl=0;S.hintCost=0;if(typed)$('#ans').focus()}
 function pick(b){const q=S.queue[S.i],it=BY[q.id];const ok=norm(b.dataset.n)==norm(it.n);document.querySelectorAll('#ch .btn').forEach(x=>{x.disabled=true;if(norm(x.dataset.n)==norm(it.n))x.classList.add('ok')});if(!ok)b.classList.add('no');resolve(ok?'ok':'no',false)}
+function hintClick(){
+ const q=S.queue[S.i];if(!q)return;const it=BY[q.id];
+ if(!S.hintLvl){
+  S.hintLvl=1;
+  const nLetters=it.n.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'').length;
+  $('#fb').innerHTML='<div class="msg near">💡 Begint met een <b>'+it.n.charAt(0)+'</b> · '+nLetters+' letters</div>';
+  const b=$('#hint');if(b)b.textContent='💡 Geheugensteuntje (−5 XP)';
+ }else{
+  S.hintLvl=2;S.hinted=true;S.hintCost=5;
+  $('#fb').innerHTML='<div class="msg near">💡 '+it.h+'</div>';
+  const b=$('#hint');if(b)b.style.display='none';
+ }
+}
 function submitAns(){const q=S.queue[S.i],it=BY[q.id];const r=check(it,$('#ans').value);$('#ans').disabled=true;$('#go').style.display='none';resolve(r,true)}
 function resolve(r,typed){
  const q=S.queue[S.i],it=BY[q.id];S.total++;let gain=0;
- if(r=='ok'){S.right++;S.run++;S.maxRun=Math.max(S.maxRun,S.run);gain=(typed?20:10)+(S.run>=5?5:0)-(S.hinted?5:0);if(typed)ST.typed++;answered(it.id,'ok');if(S.kind=='boss')S.hp--;
+ if(r=='ok'){S.right++;S.run++;S.maxRun=Math.max(S.maxRun,S.run);gain=(typed?20:10)+(S.run>=5?5:0)-(S.hintCost||0);if(typed)ST.typed++;answered(it.id,'ok');if(S.kind=='boss')S.hp--;
   $('#fb').innerHTML='<div class="msg ok">✅ Goed! '+it.n+'</div>'}
  else if(r=='near'){S.run=0;gain=5;
   $('#fb').innerHTML='<div class="msg near">🤏 Bijna! Schrijf het zo: <b>'+it.n+'</b></div>';if(!S.retry[it.id]){S.retry[it.id]=1;S.queue.push({id:it.id,m:'q',type:q.type})}}
